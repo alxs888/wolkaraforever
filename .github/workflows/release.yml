@@ -26,7 +26,7 @@ env:
 jobs:
   ipa:
     name: Unsigned .ipa
-    runs-on: xcode-27
+    runs-on: xcode-26
     steps:
       - uses: actions/checkout@v5
         with:
@@ -55,14 +55,14 @@ jobs:
       - name: Install XcodeGen
         if: steps.plan.outputs.skip != 'true'
         run: brew install xcodegen
-
+      - name: Use the macOS 26 SDK's libc++
+        if: steps.plan.outputs.skip != 'true'
+        run: sed -i '' 's/_LIBCPP_VERSION == 220106/_LIBCPP_VERSION == 210106/' wolkaraforever/Cxx/Allocator.cpp
       - name: Build the unsigned .ipa
         if: steps.plan.outputs.skip != 'true'
         # The same inputs a source build uses, including this Mac's public root certificates:
         # without them the client cannot validate Battle.net and every login is refused.
         # package_ipa.sh refuses the switch that would leave them out.
-        env:
-          DEVELOPER_DIR: /Applications/Xcode_27.app/Contents/Developer
         run: wolkaraforever/tools/package_ipa.sh "$IPA"
 
       - name: Verify the .ipa is what a source build produces
