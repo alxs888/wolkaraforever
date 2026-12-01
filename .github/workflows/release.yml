@@ -26,7 +26,7 @@ env:
 jobs:
   ipa:
     name: Unsigned .ipa
-    runs-on: macos-26
+    runs-on: macos-27
     steps:
       - uses: actions/checkout@v5
         with:
@@ -61,6 +61,8 @@ jobs:
         # The same inputs a source build uses, including this Mac's public root certificates:
         # without them the client cannot validate Battle.net and every login is refused.
         # package_ipa.sh refuses the switch that would leave them out.
+        env:
+          DEVELOPER_DIR: /Applications/Xcode_27.app/Contents/Developer
         run: wolkaraforever/tools/package_ipa.sh "$IPA"
 
       - name: Verify the .ipa is what a source build produces
