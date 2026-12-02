@@ -103,6 +103,22 @@ jobs:
           meta_path.write_text(json.dumps(meta, indent=2) + "\n")
           print("patched string.cpp for libc++ 21")
           PY
+      - name: Build the host tools for this runner
+        if: steps.plan.outputs.skip != 'true'
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("wolkaraforever/tools/package_ipa.sh")
+          text = path.read_text()
+          needle = "wolkaraforever/tools/prepare.sh\n"
+          patch = "sed -i '' 's/-target arm64-apple-macos14.0/-target x86_64-apple-macos14.0/' build/platform/tools/build_emulated_guest.sh\n"
+          if needle not in text:
+              raise SystemExit("prepare.sh call not found in package_ipa.sh")
+          if patch not in text:
+              path.write_text(text.replace(needle, needle + patch, 1))
+          print("patched package_ipa.sh for an Intel host")
+          PY
       - name: Build the unsigned .ipa
         if: steps.plan.outputs.skip != 'true'
         # The same inputs a source build uses, including this Mac's public root certificates:
