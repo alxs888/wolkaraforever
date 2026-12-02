@@ -57,7 +57,52 @@ jobs:
         run: brew install xcodegen
       - name: Use the macOS 26 SDK's libc++
         if: steps.plan.outputs.skip != 'true'
-        run: sed -i '' 's/_LIBCPP_VERSION == 220106/_LIBCPP_VERSION == 210106/' wolkaraforever/Cxx/Allocator.cpp
+        run: |
+          sed -i '' 's/_LIBCPP_VERSION == 220106/_LIBCPP_VERSION == 210106/' wolkaraforever/Cxx/Allocator.cpp
+          python3 - <<'PY'
+          import hashlib, json, pathlib
+
+          vendor = pathlib.Path("wolkaraforever/Cxx/vendor")
+          source = vendor / "string.cpp"
+          text = source.read_text()
+          old = "\n".join([
+              "  pointer __p = __init_internal_buffer(__reserve);",
+              "  __annotate_delete();",
+              "  __set_size(__sz);",
+              "  traits_type::copy(std::__to_address(__p), __s, __sz);",
+              "  traits_type::assign(__p[__sz], value_type());",
+              "  __annotate_new(__sz);",
+          ])
+          new = "\n".join([
+              "  if (__libcpp_is_constant_evaluated())",
+              "    __rep_ = __rep();",
+              "  if (__reserve > max_size())",
+              "    __throw_length_error();",
+              "  pointer __p;",
+              "  if (__fits_in_sso(__reserve)) {",
+              "    __set_short_size(__sz);",
+              "    __p = __get_short_pointer();",
+              "  } else {",
+              "    auto __allocation = std::__allocate_at_least(__alloc_, __recommend(__reserve) + 1);",
+              "    __p               = __allocation.ptr;",
+              "    __begin_lifetime(__p, __allocation.count);",
+              "    __set_long_pointer(__p);",
+              "    __set_long_cap(__allocation.count);",
+              "    __set_long_size(__sz);",
+              "  }",
+              "  traits_type::copy(std::__to_address(__p), __s, __sz);",
+              "  traits_type::assign(__p[__sz], value_type());",
+              "  __annotate_new(__sz);",
+          ])
+          if old not in text:
+              raise SystemExit("legacy __init body not found in string.cpp")
+          source.write_text(text.replace(old, new, 1))
+          meta_path = vendor / "SOURCE.json"
+          meta = json.loads(meta_path.read_text())
+          meta["sha256"]["string.cpp"] = hashlib.sha256(source.read_bytes()).hexdigest()
+          meta_path.write_text(json.dumps(meta, indent=2) + "\n")
+          print("patched string.cpp for libc++ 21")
+          PY
       - name: Build the unsigned .ipa
         if: steps.plan.outputs.skip != 'true'
         # The same inputs a source build uses, including this Mac's public root certificates:
@@ -140,6 +185,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: build-log
-          path: logs/
+          path: build/platform/logs/
           retention-days: 7
           if-no-files-found: ignore
