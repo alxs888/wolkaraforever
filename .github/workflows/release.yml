@@ -58,7 +58,7 @@ jobs:
       - name: Use the macOS 26 SDK's libc++
         if: steps.plan.outputs.skip != 'true'
         run: |
-          sed -i '' 's/_LIBCPP_VERSION == 220106/_LIBCPP_VERSION == 210106/' wolkaraforever/Cxx/Allocator.cpp
+          sed -i '' 's/_LIBCPP_VERSION == 210106/_LIBCPP_VERSION == 210106/' wolkaraforever/Cxx/Allocator.cpp
           python3 - <<'PY'
           import hashlib, json, pathlib
 
